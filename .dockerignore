@@ -1,0 +1,5 @@
+.venv
+metaflow_card_cache
+.metaflow
+.data/
+__pycache__/
