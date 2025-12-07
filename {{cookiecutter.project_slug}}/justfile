@@ -1,0 +1,53 @@
+alias j := default
+
+set shell := ["bash", "-c"]
+
+# Default target
+default:
+	@just --list
+
+env-copy:
+	cp .env.example .env
+
+stack-up:
+	docker compose --profile dev up --build -d
+
+stack-down:
+	docker compose --profile dev down
+
+{% raw %}
+train MODEL_NAME="my_model":
+	uv run python -m src.flows.train run --model_name {{MODEL_NAME}}
+
+eval MODEL_NAME="my_model":
+	uv run python -m src.flows.eval run --model_name {{MODEL_NAME}}
+
+drift MODEL_NAME="my_model":
+	uv run python -m src.flows.drift run --model_name {{MODEL_NAME}}
+
+features VERSION="v1" PUSH_REDIS="False":
+	uv run python -m src.flows.features run --feature_version {{VERSION}} --push_redis {{PUSH_REDIS}}
+
+api:
+	uv run uvicorn src.api.main:app --reload --host 0.0.0.0 --port 8000
+
+smoke:
+	uv run python scripts/smoke.py
+
+e2e:
+	uv run python scripts/e2e.py
+{% endraw %}
+
+promote run_id to?="champion" model_name?="{{ cookiecutter.model_name }}" auc_delta?="0.0" acc_delta?="0.0" dataset_path?="":
+{% raw %}
+	uv run python scripts/promotion_guarded.py {{run_id}} --to {{to}} --model_name {{model_name}} --min_auc_delta {{auc_delta}} --min_acc_delta {{acc_delta}} --dataset_path {{dataset_path}}
+{% endraw %}
+
+db-upgrade:
+	uv run python scripts/db_upgrade.py
+
+lint:
+	uv run ruff check .
+
+format:
+	uv run ruff format .
