@@ -1,0 +1,23 @@
+{% raw %}
+{{- if .Values.podSecurity.enabled }}
+apiVersion: policy/v1beta1
+kind: PodSecurityPolicy
+metadata:
+  name: {{ include "ml-api.fullname" . }}-psp
+spec:
+  privileged: false
+  runAsUser:
+    rule: MustRunAsNonRoot
+  seLinux:
+    rule: RunAsAny
+  supplementalGroups:
+    rule: RunAsAny
+  fsGroup:
+    rule: RunAsAny
+  volumes:
+    - configMap
+    - secret
+    - emptyDir
+    - projected
+{{- end }}
+{% endraw %}

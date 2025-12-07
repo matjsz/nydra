@@ -1,0 +1,15 @@
+{% raw %}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ml-api.fullname" . }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    app: {{ include "ml-api.name" . }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: 8000
+      protocol: TCP
+      name: http
+{% endraw %}
