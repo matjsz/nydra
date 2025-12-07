@@ -9,7 +9,7 @@ Nydra is a production-grade template for ML APIs and pipelines. It couples FastA
 - **Data contracts**: Versioned Pandera schemas for training/inference with compatibility checks and metrics for alerts.
 - **Observability**: Prometheus metrics, Grafana dashboards + alert rules, OTLP hooks, structured logs with trace/span IDs; drift/eval metrics exposed for dashboards.
 - **Security & secrets**: Vault optional, env loading with fallbacks, TLS toggles for Postgres/Redis/MLflow, and guidance for secret sidecars; security headers and strict CORS presets for prod.
-- **Deployment**: Docker Compose dev/prod-ish stack, Helm/K8s manifests (ingress, HPA, PodSecurity, RBAC, NetworkPolicy), serverless sample, and Traefik guidance for shared self-hosted ingress.
+- **Deployment**: Docker Compose dev/prod-ish stack, Helm/K8s manifests (ingress, HPA, PodSecurity, RBAC, NetworkPolicy), and Traefik guidance for shared self-hosted ingress.
 - **Integrations**: Extras for PyTorch, TensorFlow, Transformers, Ultralytics, HuggingFace hub download, DuckDB/Snowflake/BigQuery stubs.
 
 ## Quickstart
@@ -26,7 +26,7 @@ Nydra is a production-grade template for ML APIs and pipelines. It couples FastA
 - Rate limiting: `RATE_LIMIT_BACKEND` (local|redis), `REDIS_URL`, `GLOBAL_RATE_LIMIT_PER_SEC`, `IP_RATE_LIMIT_PER_SEC`, per-key limits set on issuance.
 - Security: `ALLOWED_ORIGINS` (required in prod), `CONTENT_SECURITY_POLICY` (if set), `ENABLE_OIDC` + issuer/audience/JWKS, `DB_SSL_MODE`/`DB_SSL_ROOT_CERT`, `REDIS_USE_SSL`/certs, mTLS toggles.
 - Observability: `OTEL_EXPORTER_OTLP_ENDPOINT`/headers, Prometheus scrape `/metrics`, alert rules in `prom-rules.yml`.
-- Secrets: `VAULT_ENABLED=true` with `VAULT_ADDR`, `VAULT_TOKEN`/`VAULT_TOKEN_FILE`, `VAULT_NAMESPACE`, `VAULT_KV_MOUNT`, `VAULT_KV_PATH`; optional sidecar pattern in `serverless/vault-sidecar-example.md`.
+- Secrets: `VAULT_ENABLED=true` with `VAULT_ADDR`, `VAULT_TOKEN`/`VAULT_TOKEN_FILE`, `VAULT_NAMESPACE`, `VAULT_KV_MOUNT`, `VAULT_KV_PATH`;
 - SMTP (optional for key expiry): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`.
 
 ## Auth & key lifecycle
@@ -51,7 +51,6 @@ Nydra is a production-grade template for ML APIs and pipelines. It couples FastA
 ## Deployment
 - Docker Compose: dev/prod-ish stack in `docker-compose.yml`; see `docs/self_hosted.md` for self-hosted guidance, Traefik shared-ingress pattern, and Vault usage.
 - Helm/K8s: charts under `helm/` and manifests under `k8s/` include ingress, HPA, PodDisruptionBudget, PodSecurityContext, RBAC, NetworkPolicies, TLS toggles.
-- Serverless/batch: sample in `serverless/README.md`; Vault sidecar example in `serverless/vault-sidecar-example.md`.
 - Traefik shared ingress: create `traefik-public` network once; run Traefik; attach each model stack with host-rule labels (see `docs/self_hosted.md`).
 
 ## Data contracts & schemas
