@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml-api
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: ml-api
+  template:
+    metadata:
+      labels:
+        app: ml-api
+    spec:
+      containers:
+        - name: api
+          image: your-registry/ml-api:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: MODEL_NAME
+              value: "{{ cookiecutter.model_name }}"
+            - name: MLFLOW_TRACKING_URI
+              value: "{{ cookiecutter.mlflow_tracking_uri }}"
+            - name: AUTH_DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ml-secrets
+                  key: auth_db_url
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ml-secrets
+                  key: app_key
+            - name: RATE_LIMIT_BACKEND
+              value: "redis"
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ml-secrets
+                  key: redis_url
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+      terminationGracePeriodSeconds: 30
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 50
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - ml-api
+                topologyKey: "kubernetes.io/hostname"
