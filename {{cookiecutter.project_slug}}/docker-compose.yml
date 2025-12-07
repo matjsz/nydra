@@ -1,0 +1,175 @@
+services:
+  auth-db:
+    profiles: ["dev"]
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${AUTH_DB_USER:-admin}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:-admin123}
+      POSTGRES_DB: ${AUTH_DB_NAME:-auth}
+    ports:
+      - "5432:5432"
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+
+  mlflow-db:
+    profiles: ["dev"]
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${MLFLOW_DB_USER:-mlflow}
+      POSTGRES_PASSWORD: ${MLFLOW_DB_PASSWORD:-mlflow}
+      POSTGRES_DB: ${MLFLOW_DB_NAME:-mlflow}
+    ports:
+      - "5440:5432"
+    volumes:
+      - mlflow-db-data:/var/lib/postgresql/data
+
+  redis:
+    profiles: ["dev"]
+    image: redis
+    ports:
+      - "6379:6379"
+
+  prometheus:
+    profiles: ["dev"]
+    image: prom/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prom-rules.yml:/etc/prometheus/prom-rules.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - api
+
+  # Uncomment to add Grafana to the stack
+  # grafana:
+  #   profiles: ["dev"]
+  #   image: grafana/grafana
+  #   environment:
+  #     GF_SECURITY_ADMIN_USER: admin
+  #     GF_SECURITY_ADMIN_PASSWORD: admin
+  #   ports:
+  #     - "3000:3000"
+  #   volumes:
+  #     - ./grafana/provisioning:/etc/grafana/provisioning:ro
+  #   depends_on:
+  #     - prometheus
+
+  minio:
+    profiles: ["dev"]
+    image: quay.io/minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio123}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+
+  minio-setup:
+    profiles: ["dev"]
+    image: quay.io/minio/mc
+    depends_on:
+      - minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio123}
+    entrypoint: |
+      sh -c '
+        for i in $$(seq 1 30); do
+          mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" && break
+          echo "Waiting for minio..." && sleep 2
+        done
+        mc mb -p local/mlflow-artifacts || true
+        mc anonymous set download local/mlflow-artifacts || true
+        mc anonymous set public local/mlflow-artifacts || true
+      '
+
+  mlflow:
+    profiles: ["dev"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      - minio
+      - minio-setup
+      - mlflow-db
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minio123}
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      MLFLOW_TRACKING_URI: http://0.0.0.0:5000
+      MLFLOW_ARTIFACT_ROOT: s3://mlflow-artifacts
+      MLFLOW_BACKEND_URI: ${MLFLOW_BACKEND_URI:-postgresql+psycopg2://${MLFLOW_DB_USER:-mlflow}:${MLFLOW_DB_PASSWORD:-mlflow}@mlflow-db:5432/${MLFLOW_DB_NAME:-mlflow}}
+    command: >
+      uv run mlflow server
+      --backend-store-uri ${MLFLOW_BACKEND_URI:-sqlite:///mlflow/mlflow.db}
+      --default-artifact-root s3://mlflow-artifacts
+      --host 0.0.0.0
+      --port 5000
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-artifacts-data:/mlflow
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      - auth-db
+      - minio
+      - mlflow
+      - redis
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      API_TITLE: ${API_TITLE:-{{ cookiecutter.api_title }}}
+      MODEL_NAME: ${MODEL_NAME:-{{ cookiecutter.model_name }}}
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-{{ cookiecutter.mlflow_tracking_uri }}}
+      MLFLOW_EXPERIMENT_NAME: ${MLFLOW_EXPERIMENT_NAME:-ml_demo}
+      MLFLOW_ARTIFACT_ROOT: ${MLFLOW_ARTIFACT_ROOT:-{{ cookiecutter.mlflow_artifact_root }}}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-minio}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-minio123}
+      MLFLOW_S3_ENDPOINT_URL: ${MLFLOW_S3_ENDPOINT_URL:-http://minio:9000}
+      AUTH_DB_URL: ${AUTH_DB_URL:-{{ cookiecutter.auth_db_url }}}
+      TRAFFIC_STRATEGY: ${TRAFFIC_STRATEGY:-canary}
+      PCT_CANARY: ${PCT_CANARY:-0.05}
+      MODEL_FLAVOR: ${MODEL_FLAVOR:-mlflow_pyfunc}
+      RATE_LIMIT_BACKEND: ${RATE_LIMIT_BACKEND:-local}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-*}
+      ENABLE_INFERENCE_CONTRACTS: ${ENABLE_INFERENCE_CONTRACTS:-true}
+    ports:
+      - "8000:8000"
+    command: uv run uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+    volumes:
+      - .:/app
+
+  trainer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      - mlflow
+    environment:
+      MODEL_NAME: ${MODEL_NAME:-my_model}
+      MLFLOW_EXPERIMENT_NAME: ${MLFLOW_EXPERIMENT_NAME:-ml_demo}
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      MLFLOW_ARTIFACT_ROOT: ${MLFLOW_ARTIFACT_ROOT:-s3://mlflow-artifacts}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-minio}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-minio123}
+      MLFLOW_S3_ENDPOINT_URL: ${MLFLOW_S3_ENDPOINT_URL:-http://minio:9000}
+    working_dir: /app
+    command: ["sleep", "infinity"]
+    volumes:
+      - .:/app
+
+volumes:
+  auth-db-data:
+  mlflow-db-data:
+  minio-data:
+  mlflow-artifacts-data:
