@@ -1,0 +1,55 @@
+{
+  "info": {
+    "name": "{{ cookiecutter.project_name }} API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Create API Key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-App-Key",
+            "value": "{{ '{{' }}APP_KEY{{ '}}' }}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"dev\",\n  \"role\": \"admin\"\n}"
+        },
+        "url": "{{ '{{' }}API_BASE{{ '}}' }}/auth/key"
+      }
+    },
+    {
+      "name": "Predict",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{ '{{' }}API_KEY{{ '}}' }}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"input\": 0.5\n}"
+        },
+        "url": "{{ '{{' }}API_BASE{{ '}}' }}/predict"
+      }
+    }
+  ],
+  "variable": [
+    { "key": "API_BASE", "value": "http://localhost:8000" },
+    { "key": "APP_KEY", "value": "change_me" },
+    { "key": "API_KEY", "value": "" }
+  ]
+}
