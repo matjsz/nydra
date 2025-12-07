@@ -93,7 +93,6 @@ This keeps Traefik as a shared ingress while each model stack stays independent.
 
 ### Vault
 - Built-in support can pull KV secrets on startup (`VAULT_ENABLED=true`, `VAULT_ADDR`, `VAULT_TOKEN`/`VAULT_TOKEN_FILE`, `VAULT_NAMESPACE`, `VAULT_KV_MOUNT`, `VAULT_KV_PATH`; install extra `[vault]`).
-- For sidecar/init-container style secret fetch/renewal, see `serverless/vault-sidecar-example.md` for a pattern you can adapt to Compose or K8s.
 
 ## Self-hosted deployment via kubernetes
 
