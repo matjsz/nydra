@@ -1,0 +1,27 @@
+groups:
+  - name: api-alerts
+    rules:
+      - alert: HighLatencyP95
+        expr: 'histogram_quantile(0.95, sum(rate(ml_http_request_latency_seconds_bucket[5m])) by (le)) > 1'
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High latency p95"
+          description: "HTTP latency p95 above 1s for 5m"
+      - alert: HighErrorRate
+        expr: 'sum(rate(ml_http_requests_total{status=~"5.."}[5m])) / sum(rate(ml_http_requests_total[5m])) > 0.05'
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "5xx error rate high"
+          description: "5xx error rate >5% over 5m"
+      - alert: InferenceErrors
+        expr: 'sum(rate(ml_model_inference_errors_total[5m])) > 0'
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Inference errors observed"
+          description: "Inference errors >0 over 5m window"
